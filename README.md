@@ -125,6 +125,7 @@ There's no one can stand against.
 
 ```
 歌曲名稱/
+  歌曲名稱.key      ← 整首歌的簡報，之後要改字可以直接開來改（重新產生時舊檔會移到垃圾桶）
   Chorus/
     Chorus.001.png
     Chorus.002.png

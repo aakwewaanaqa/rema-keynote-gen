@@ -14,9 +14,10 @@ public enum KeynoteRunner {
     // （"could not be exported... changes might be lost"）。所以只確保 outputDir 這個「容器」存在，
     // 實際匯出目標另外取一個當下必定不存在的子資料夾名稱，交給 Keynote 自己建立。
     // masterName 是範本裡的母片（slide layout）名稱，nil/空字串就沿用範本 slide 1 的母片（見 buildScript 的說明）。
-    // keepOpenPath 有給的話，範本改複製到這個路徑（不是暫存資料夾），產生完存檔並留在 Keynote 裡開著，
-    // 讓使用者可以接著改、⌘S 也存得回這個檔；沒給就用暫存複本、產生完不存檔直接關掉。
-    // exportImages: false 就只貼投影片不匯出圖片，回傳的匯出資料夾是 nil（只在 keepOpenPath 有給時才有意義）。
+    // savePath 有給的話，範本改複製到這個路徑（不是暫存資料夾），產生完存檔；keepOpen 決定存完要不要
+    // 留在 Keynote 裡開著讓使用者接著改（⌘S 也存得回這個檔），false 就存完直接關掉（批次產生用，
+    // 不然一次開一堆視窗）。savePath 沒給就用暫存複本、產生完不存檔直接關掉，keepOpen 不看。
+    // exportImages: false 就只貼投影片不匯出圖片，回傳的匯出資料夾是 nil（只在 savePath 有給時才有意義）。
     // 回傳實際的匯出資料夾（呼叫端要自己把裡面的 PNG 搬出來、刪掉這個暫存資料夾）
     @discardableResult
     public static func export(
@@ -25,23 +26,24 @@ public enum KeynoteRunner {
         placeholders: [String],
         outputDir: URL,
         masterName: String? = nil,
-        keepOpenPath: URL? = nil,
+        savePath: URL? = nil,
+        keepOpen: Bool = true,
         exportImages: Bool = true
     ) throws -> URL? {
         let fm = FileManager.default
         try fm.createDirectory(at: outputDir, withIntermediateDirectories: true)
         let exportDir = exportImages ? uniqueExportDir(in: outputDir) : nil
 
-        if let keepOpenPath {
-            try fm.copyItem(at: template, to: keepOpenPath)
+        if let savePath {
+            try fm.copyItem(at: template, to: savePath)
             try runOsascript(buildScript(
-                document: keepOpenPath, slideGroups: slideGroups, placeholders: placeholders,
-                exportDir: exportDir, masterName: masterName, keepOpen: true))
+                document: savePath, slideGroups: slideGroups, placeholders: placeholders,
+                exportDir: exportDir, masterName: masterName, finish: keepOpen ? .saveAndKeepOpen : .saveAndClose))
         } else {
             try withTemplateCopy(template) { copy in
                 _ = try runOsascript(buildScript(
                     document: copy, slideGroups: slideGroups, placeholders: placeholders,
-                    exportDir: exportDir, masterName: masterName, keepOpen: false))
+                    exportDir: exportDir, masterName: masterName, finish: .discard))
             }
         }
         return exportDir
@@ -130,9 +132,14 @@ public enum KeynoteRunner {
     // 佈景主題的預設版型，裡面文字框的內容（如 "Title"/"Text"）跟 placeholders 打的字串對不上，
     // `if object text of t is equal to ...` 永遠比對失敗，投影片就會整張空白（沒有任何文字被替換進去）。
     // 有指定 masterName 就改用那張母片，前提一樣是那張母片裡的文字框內容要跟 placeholders 對得上
+    // 產生完怎麼收尾：不存直接關（暫存複本）、存檔並留著開（叫到最前面讓使用者接著改）、存檔後關掉
+    enum Finish {
+        case discard, saveAndKeepOpen, saveAndClose
+    }
+
     static func buildScript(
         document: URL, slideGroups: [[String]], placeholders: [String],
-        exportDir: URL?, masterName: String?, keepOpen: Bool
+        exportDir: URL?, masterName: String?, finish: Finish
     ) -> String {
         let baseLayout: String
         if let masterName, !masterName.isEmpty {
@@ -164,7 +171,7 @@ public enum KeynoteRunner {
         }.joined(separator: "\n")
 
         var lines = ["tell application \(q(app))"]
-        if keepOpen { lines.append("  activate") }
+        if finish == .saveAndKeepOpen { lines.append("  activate") }
         lines += [
             "  set doc to open POSIX file \(q(document.path))",
             "  delay 2",
@@ -177,8 +184,12 @@ public enum KeynoteRunner {
         if let exportDir {
             lines.append("    export to POSIX file \(q(exportDir.path)) as slide images with properties {image format:PNG}")
         }
+        switch finish {
+        case .discard: lines.append("    close saving no")
+        case .saveAndKeepOpen: lines.append("    save doc")
+        case .saveAndClose: lines += ["    save doc", "    close saving no"]
+        }
         lines += [
-            keepOpen ? "    save doc" : "    close saving no",
             "  end tell",
             "end tell",
         ]

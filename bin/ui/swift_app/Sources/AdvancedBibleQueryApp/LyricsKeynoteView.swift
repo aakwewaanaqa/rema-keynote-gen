@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 // 批次把歌詞資料夾裡的 .txt 套進 Keynote 範本、匯出 PNG（以前是 bin/main.rb，用 osascript 跳檔案對話框）。
-// 輸出到 <歌詞資料夾>/<歌名>/<段落名稱>/<段落名稱>.001.png，歌詞檔格式見 README
+// 輸出到 <歌詞資料夾>/<歌名>/<段落名稱>/<段落名稱>.001.png，整首歌另存一份 <歌名>/<歌名>.key，歌詞檔格式見 README
 struct LyricsKeynoteView: View {
     @AppStorage("lyricsKeynoteTemplatePath") private var templatePath = ""
     @AppStorage("lyricsKeynoteFolderPath") private var folderPath = ""
