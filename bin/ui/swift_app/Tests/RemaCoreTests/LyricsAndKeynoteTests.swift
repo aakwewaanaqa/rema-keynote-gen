@@ -53,7 +53,7 @@ final class KeynoteRunnerTests: XCTestCase {
     func testBuildScriptUsesSlideOneLayoutByDefault() {
         let script = KeynoteRunner.buildScript(
             document: URL(fileURLWithPath: "/tmp/t.key"), slideGroups: [["一", "two"]], placeholders: ["cn", "en"],
-            exportDir: URL(fileURLWithPath: "/tmp/out/keynote_export_x"), masterName: nil, keepOpen: false)
+            exportDir: URL(fileURLWithPath: "/tmp/out/keynote_export_x"), masterName: nil, finish: .discard)
         XCTAssertTrue(script.contains("set baseLayout to base slide of slide 1"))
         XCTAssertTrue(script.contains(#"if object text of t is equal to "cn" then"#))
         XCTAssertTrue(script.contains(#"set object text of t to "two""#))
@@ -65,18 +65,26 @@ final class KeynoteRunnerTests: XCTestCase {
     func testBuildScriptWithMasterAndKeepOpen() {
         let script = KeynoteRunner.buildScript(
             document: URL(fileURLWithPath: "/tmp/t.key"), slideGroups: [["x"]], placeholders: ["cn"],
-            exportDir: nil, masterName: "Title Only", keepOpen: true)
+            exportDir: nil, masterName: "Title Only", finish: .saveAndKeepOpen)
         XCTAssertTrue(script.contains(#"set baseLayout to slide layout "Title Only""#))
         XCTAssertTrue(script.contains("save doc"))
         XCTAssertTrue(script.contains("activate"))
         XCTAssertFalse(script.contains("export to"))
     }
 
+    func testBuildScriptSaveAndClose() {
+        let script = KeynoteRunner.buildScript(
+            document: URL(fileURLWithPath: "/tmp/t.key"), slideGroups: [["x"]], placeholders: ["cn"],
+            exportDir: URL(fileURLWithPath: "/tmp/out"), masterName: nil, finish: .saveAndClose)
+        XCTAssertTrue(script.contains("    save doc\n    close saving no"))
+        XCTAssertFalse(script.contains("activate"))
+    }
+
     // 只驗證 AppleScript 語法能被 osascript 編譯，不真的叫 Keynote
     func testBuildScriptCompiles() throws {
         let script = KeynoteRunner.buildScript(
             document: URL(fileURLWithPath: "/tmp/t.key"), slideGroups: [["含\"引號\"", "line\nbreak"]], placeholders: ["a", "b"],
-            exportDir: URL(fileURLWithPath: "/tmp/out"), masterName: nil, keepOpen: false)
+            exportDir: URL(fileURLWithPath: "/tmp/out"), masterName: nil, finish: .discard)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osacompile")
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("rema_test_\(UUID().uuidString).scpt")
@@ -120,5 +128,38 @@ final class KeynoteRunnerTests: XCTestCase {
     func testUniqueKeynotePathSanitizesName() {
         let path = BibleKeynoteGenerator.uniqueKeynotePath(in: URL(fileURLWithPath: "/nonexistent"), rawText: "創1:1\n出2:3")
         XCTAssertEqual(path.lastPathComponent, "創1-1-出2-3.key")
+    }
+}
+
+final class LyricsBatchGeneratorTests: XCTestCase {
+    func testSplitExportedSlidesBySection() throws {
+        let fm = FileManager.default
+        let song = fm.temporaryDirectory.appendingPathComponent("rema_song_\(UUID().uuidString)")
+        let export = song.appendingPathComponent("keynote_export_x")
+        try fm.createDirectory(at: export, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: song) }
+        for n in 1...3 { fm.createFile(atPath: export.appendingPathComponent("keynote_export_x.00\(n).png").path, contents: Data("\(n)".utf8)) }
+
+        let sections = [
+            LyricsParser.Section(name: "V1", slideGroups: [["a"], ["b"]]),
+            LyricsParser.Section(name: "C", slideGroups: [["c"]]),
+        ]
+        try LyricsBatchGenerator.splitExportedSlides(from: export, songDir: song, sections: sections)
+        XCTAssertFalse(fm.fileExists(atPath: export.path))
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: song.appendingPathComponent("V1").path).sorted(), ["V1.001.png", "V1.002.png"])
+        XCTAssertEqual(fm.contents(atPath: song.appendingPathComponent("C/C.001.png").path), Data("3".utf8))
+    }
+
+    func testSplitExportedSlidesRejectsCountMismatch() throws {
+        let fm = FileManager.default
+        let song = fm.temporaryDirectory.appendingPathComponent("rema_song_\(UUID().uuidString)")
+        let export = song.appendingPathComponent("keynote_export_x")
+        try fm.createDirectory(at: export, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: song) }
+        fm.createFile(atPath: export.appendingPathComponent("keynote_export_x.001.png").path, contents: Data())
+
+        let sections = [LyricsParser.Section(name: "V1", slideGroups: [["a"], ["b"]])]
+        XCTAssertThrowsError(try LyricsBatchGenerator.splitExportedSlides(from: export, songDir: song, sections: sections))
+        XCTAssertTrue(fm.fileExists(atPath: export.path))
     }
 }

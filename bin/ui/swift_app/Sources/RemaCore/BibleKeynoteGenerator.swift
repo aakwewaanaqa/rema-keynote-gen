@@ -63,7 +63,7 @@ public enum BibleKeynoteGenerator {
                 placeholders: placeholders.map(\.placeholder),
                 outputDir: outputDir,
                 masterName: masterName,
-                keepOpenPath: keynotePath,
+                savePath: keynotePath,
                 exportImages: exportImages
             )
         } catch {
