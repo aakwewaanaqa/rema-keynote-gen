@@ -1,0 +1,10 @@
+{
+  "_comment": "每個頁面畫面上一定要出現的文字（子字串比對，來源是 accessibility 樹＋截圖 OCR）。新增頁面時在 UISmoke.swift 的流程加一步，這裡加一個 key",
+  "home": ["Rema 工具", "查經文", "歌詞整理", "歌詞產生 Keynote"],
+  "bible-query": ["約3:16", "查詢", "舊約", "新約"],
+  "bible-history": ["約3:16", "信望愛 CUV"],
+  "bible-results": ["神愛世人", "For God so loved the world", "Placeholders", "產生 Keynote", "重新查詢"],
+  "bible-result": ["神愛世人", "For God so loved the world"],
+  "lyrics-composer": [],
+  "lyrics-keynote": ["Keynote 範本", "歌詞資料夾", "/tmp/rema-ui-smoke/歌詞"]
+}

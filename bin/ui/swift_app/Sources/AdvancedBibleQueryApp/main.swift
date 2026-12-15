@@ -1,6 +1,4 @@
-import AppKit
+import RemaUI
 
-// `swift run` 這種裸執行檔預設不是「正常前景 App」，鍵盤輸入焦點不會轉過來
-// （即使畫面被 activate 拉到最前面，打字還是會跑進原本的 Terminal），要先設成 .regular
-NSApplication.shared.setActivationPolicy(.regular)
-AdvancedBibleQueryApp.main()
+// 執行檔只負責啟動；畫面、狀態、Preview 都在 Sources/RemaUI（見 RemaAppLauncher 的說明）
+MainActor.assumeIsolated { RemaAppLauncher.run() }

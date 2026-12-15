@@ -43,12 +43,24 @@ final class BibleSearchResultStore: ObservableObject {
         didSet { save() }
     }
 
+    // false = 只在記憶體裡，不讀也不寫 UserDefaults（給 #Preview 用，免得預覽讀到／蓋掉真的存檔）
+    private let persists: Bool
+
     init() {
+        persists = true
         load()
     }
 
+    /// #Preview 用：塞假資料、不碰 UserDefaults
+    init(previewResults: [BibleSearchResult], placeholders: [KeynotePlaceholder], searchDsl: String = "") {
+        persists = false
+        results = previewResults
+        self.placeholders = placeholders
+        self.searchDsl = searchDsl
+    }
+
     private func load() {
-        guard let data = UserDefaults.standard.data(forKey: Self.defaultsKey),
+        guard let data = AppDefaults.store.data(forKey: Self.defaultsKey),
               let state = try? JSONDecoder().decode(PersistedState.self, from: data)
         else { return }
 
@@ -61,7 +73,7 @@ final class BibleSearchResultStore: ObservableObject {
     }
 
     private func save() {
-        guard !isLoading else { return }
+        guard persists, !isLoading else { return }
         let state = PersistedState(
             results: results,
             placeholders: placeholders,
@@ -69,6 +81,6 @@ final class BibleSearchResultStore: ObservableObject {
             bibleServiceConfig: bibleServiceConfig
         )
         guard let data = try? JSONEncoder().encode(state) else { return }
-        UserDefaults.standard.set(data, forKey: Self.defaultsKey)
+        AppDefaults.store.set(data, forKey: Self.defaultsKey)
     }
 }

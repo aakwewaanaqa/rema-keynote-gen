@@ -5,6 +5,7 @@ import SwiftUI
 // 這個入口視窗選完之後不會自動關閉，方便之後想切換另一項功能時直接回來點。
 struct HomeView: View {
     @Environment(\.openWindow) private var openWindow
+    @EnvironmentObject private var resultStore: BibleSearchResultStore
 
     var body: some View {
         VStack(spacing: 28) {
@@ -39,6 +40,8 @@ struct HomeView: View {
         }
         .padding(40)
         .frame(minWidth: 680, minHeight: 320)
+        // UI smoke test（REMA_UI_SMOKE_OUT）從這裡開始依序打開每個頁面；平常不會動作
+        .onAppear { UISmoke.runIfNeeded(openWindow: openWindow, store: resultStore) }
     }
 
     private func optionCard(

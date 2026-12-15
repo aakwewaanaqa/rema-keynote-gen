@@ -1,0 +1,55 @@
+{
+  "_comment": "舊版 App 存在 UserDefaults 的資料。key 跟 App 用的一樣；物件/陣列會用 JSON 存成 Data（BibleSearchResultStore 的 PersistedState），其他值原樣存（@AppStorage）。底線開頭的 key 會被忽略。改了 PersistedState 欄位之後不要改這份，它代表『升級前使用者電腦上的資料』，要讀得出來才算沒壞",
+  "AdvancedBibleQueryApp.PersistedState": {
+    "results": [
+      {
+        "id": "6F0C2A6E-1B1E-4C55-9C1A-2C3D4E5F6A7B",
+        "searchDsl": "約3:16",
+        "config": {
+          "id": "0B8E4F3A-5D2C-4A1B-8E7F-6A5B4C3D2E1F",
+          "fhl": true,
+          "biblegatewayNiv": true,
+          "biblegatewayNkjv": false,
+          "biblegatewayKjv": false,
+          "holynetGaeYeogGaeJeong": false
+        },
+        "verses": [
+          {
+            "chapter": 3,
+            "verse": 16,
+            "translations": [
+              {
+                "service": "LocalBibleService",
+                "translation": "和合本",
+                "book": "約翰福音",
+                "content": "神愛世人，甚至將他的獨生子賜給他們，叫一切信他的，不至滅亡，反得永生。"
+              },
+              {
+                "service": "BibleGatewayService",
+                "translation": "NIV",
+                "book": "John",
+                "content": "For God so loved the world that he gave his one and only Son, that whoever believes in him shall not perish but have eternal life."
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "placeholders": [
+      { "id": "A1B2C3D4-E5F6-4711-8899-AABBCCDDEEFF", "placeholder": "中", "format": "{中}" },
+      { "id": "B1B2C3D4-E5F6-4711-8899-AABBCCDDEEFF", "placeholder": "英", "format": "{英}" }
+    ],
+    "searchDsl": "約3:16",
+    "bibleServiceConfig": {
+      "id": "0B8E4F3A-5D2C-4A1B-8E7F-6A5B4C3D2E1F",
+      "fhl": true,
+      "biblegatewayNiv": true,
+      "biblegatewayNkjv": false,
+      "biblegatewayKjv": false,
+      "holynetGaeYeogGaeJeong": false
+    }
+  },
+  "lyricsKeynoteTemplatePath": "/tmp/rema-ui-smoke/範本.key",
+  "lyricsKeynoteFolderPath": "/tmp/rema-ui-smoke/歌詞",
+  "generateKeynoteExportImages": false
+}

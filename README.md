@@ -56,11 +56,54 @@ App 首頁有三個功能：
 make run.ui            # 編譯、打包並開啟 App
 make do.test.all       # 跑單元測試
 make do.test.network   # 連同會打外部聖經網站的測試一起跑
+make do.test.ui        # UI smoke test：真的跑 App，確認每個舊頁面都沒壞
 ```
 
-- `Sources/RemaCore`：查詢語法解析、各聖經來源、範本代換、Keynote（osascript）、歌詞解析
-- `Sources/AdvancedBibleQueryApp`：SwiftUI 介面
+程式碼依「角色」分資料夾（都在 `bin/ui/swift_app/Sources/` 底下）：
+
+```
+AdvancedBibleQueryApp/            執行檔：只有 main.swift，呼叫 RemaUI 的 RemaAppLauncher.run()
+
+RemaUI/                           SwiftUI 介面（library；Xcode 看 #Preview 時 scheme 選 RemaUI）
+├── App/          App（各視窗的 WindowGroup）、RemaAppLauncher（啟動流程）
+├── Views/        畫面
+│   ├── Home/         首頁
+│   ├── BibleQuery/   查經文：BibleQueryView（查詢／記錄／經文查詢結果三分頁）、結果獨立視窗
+│   ├── Lyrics/       歌詞整理、歌詞產生 Keynote
+│   └── Components/   共用元件（FlowLayout、錯誤詳情、查詢中彈窗、空狀態提示）
+├── Models/       資料型別（Codable struct／enum，只有資料）
+├── Stores/       ObservableObject：畫面狀態、存檔（UserDefaults）
+├── Services/     呼叫 RemaCore 做有副作用的事（查詢、產生 Keynote）
+├── Pure/         純函式（不碰檔案、網路、UI）
+├── Previews/     #Preview 和假資料（PreviewSamples）
+└── Testing/      UI smoke test
+
+RemaCore/                         核心邏輯（不依賴 UI，單元測試都測這裡）
+├── Models/       資料型別（書卷表、經文、查詢結果、RemaError）
+├── Pure/         純函式：查詢語法（SearchDsl）、範本代換（BibleTemplate）、歌詞解析（LyricsParser）
+├── Query/        查經文的流程（同時查多個來源、合併結果）
+├── Services/     各聖經來源（網路／本機 bible_src）、HTTP、HTML 解析
+├── Keynote/      操作 Keynote（osascript）、經文／歌詞批次產生投影片
+└── Support/      RemaPaths（專案根目錄、bible_src 位置）
+```
+
+新功能照這個分：資料型別放 `Models/`、可以單獨測試的計算放 `Pure/`、畫面放 `Views/`、要看版面的 Preview 放 `Previews/`。
 - 本機聖經來源（麥可陳 cuv2）讀的是專案根目錄下的 `bible_src`，需要另外 `git clone https://github.com/michaelchanwahyan/bible_src.git`
+
+### UI smoke test（給 AI agent real run 用）
+
+加了新功能之後，跑 `make do.test.ui`（= `bin/ui/swift_app/ui_smoke.sh`）確認舊頁面沒壞：
+
+1. 打包出真的 `.app`，以 smoke 模式啟動（UserDefaults 改用獨立的 suite，不會動到平常的資料）
+2. 先塞入舊版存檔 `Tests/UISmoke/fixtures/legacy_state.json`，驗證升級後舊資料還讀得出來
+3. 依序打開首頁、進階查詢（查詢／記錄／經文查詢結果三個分頁）、查詢結果視窗、歌詞整理、歌詞產生 Keynote，每頁截圖，
+   用 accessibility＋Vision OCR 抓畫面上的文字，比對 `Tests/UISmoke/expectations.json`
+4. 輸出到 `bin/ui/swift_app/.build/ui-smoke/`：`report.json` 和各頁 PNG
+
+結束代碼 0 = 全部通過、1 = 有頁面不通過（原因寫在 report.json 的 `problems`）、2 = 逾時、其他 = 閃退。
+agent 跑完除了看結束代碼，也要打開每張 PNG 確認版面沒跑掉。
+新增頁面時：在 `Sources/RemaUI/Testing/UISmoke.swift` 的流程加一步，並在 `expectations.json` 加對應的 key。
+存檔格式改了的話不要改 `legacy_state.json`，它代表升級前使用者電腦上的資料。
 
 ---
 
