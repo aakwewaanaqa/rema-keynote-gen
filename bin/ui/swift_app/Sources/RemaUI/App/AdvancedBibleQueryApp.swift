@@ -12,6 +12,9 @@ struct AdvancedBibleQueryApp: App {
         // 入口視窗：選要「查經文」還是「歌詞整理」，是 app 啟動時預設開的第一個視窗
         WindowGroup("Rema 工具", id: "home") {
             HomeView()
+                .environmentObject(resultStore)
+                // @AppStorage 平常就是 UserDefaults.standard；UI smoke test 時換成獨立的 suite（見 Testing/UISmoke.swift）
+                .defaultAppStorage(AppDefaults.store)
                 // 用 `swift run` 這種裸執行檔啟動時，macOS 的防搶焦點機制會讓新視窗開了也不會自動跳到前面，
                 // 要手動呼叫 activate 才會把它拉到最前面、變成 key window
                 .onAppear { NSApp.activate(ignoringOtherApps: true) }
@@ -22,6 +25,7 @@ struct AdvancedBibleQueryApp: App {
         WindowGroup("進階查詢", id: "bible-query") {
             AdvancedBibleQueryView()
                 .environmentObject(resultStore)
+                .defaultAppStorage(AppDefaults.store)
         }
 
         // 用獨立視窗（不是 popover/sheet）顯示某一筆查詢結果的經文；
@@ -29,16 +33,19 @@ struct AdvancedBibleQueryApp: App {
         WindowGroup("查詢結果", for: UUID.self) { $resultID in
             BibleSearchResultView(resultID: resultID)
                 .environmentObject(resultStore)
+                .defaultAppStorage(AppDefaults.store)
         }
 
         // 歌詞整理（對照 web/lyric-composer.html）：沒有關聯的資料模型，用固定 id 開單一視窗即可
         WindowGroup("歌詞整理", id: "lyrics-composer") {
             LyricsComposerView()
+                .defaultAppStorage(AppDefaults.store)
         }
 
         // 批次歌詞 TXT → Keynote 投影片 PNG（以前的 bin/main.rb）
         WindowGroup("歌詞產生 Keynote", id: "lyrics-keynote") {
             LyricsKeynoteView()
+                .defaultAppStorage(AppDefaults.store)
         }
     }
 }

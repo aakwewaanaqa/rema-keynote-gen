@@ -2,11 +2,11 @@ import Foundation
 
 public enum RemaPaths {
     // App 一律在這台機器的原始碼樹裡編譯、執行（見 start.command / package_app.sh），
-    // 所以用 #filePath 回推專案根目錄：Sources/RemaCore/RemaPaths.swift 往上六層
-    // （RemaCore → Sources → swift_app → ui → bin → 專案根目錄）
+    // 所以用 #filePath 回推專案根目錄：Sources/RemaCore/Support/RemaPaths.swift 往上七層
+    // （Support → RemaCore → Sources → swift_app → ui → bin → 專案根目錄）
     public static let repositoryRoot: URL = {
         var url = URL(fileURLWithPath: #filePath)
-        for _ in 0..<6 { url.deleteLastPathComponent() }
+        for _ in 0..<7 { url.deleteLastPathComponent() }
         return url
     }()
 

@@ -48,7 +48,7 @@ final class BibleSearchResultStore: ObservableObject {
     }
 
     private func load() {
-        guard let data = UserDefaults.standard.data(forKey: Self.defaultsKey),
+        guard let data = AppDefaults.store.data(forKey: Self.defaultsKey),
               let state = try? JSONDecoder().decode(PersistedState.self, from: data)
         else { return }
 
@@ -69,6 +69,6 @@ final class BibleSearchResultStore: ObservableObject {
             bibleServiceConfig: bibleServiceConfig
         )
         guard let data = try? JSONEncoder().encode(state) else { return }
-        UserDefaults.standard.set(data, forKey: Self.defaultsKey)
+        AppDefaults.store.set(data, forKey: Self.defaultsKey)
     }
 }
