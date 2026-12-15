@@ -40,6 +40,9 @@ rm -rf "$DIST"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 cp Info.plist "$APP_BUNDLE/Contents/Info.plist"
+
+# 把執行檔裡記錯的 SDK 版本改回實際版本，不然 App 會被當成舊 App、沒有新的玻璃質感（說明見 fix_sdk_version.sh）
+./fix_sdk_version.sh "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP_BUNDLE/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$APP_BUNDLE/Contents/Info.plist"
 
