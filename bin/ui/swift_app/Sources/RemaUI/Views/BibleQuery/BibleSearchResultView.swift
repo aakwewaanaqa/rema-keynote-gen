@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 // 另開視窗顯示單筆查詢結果的經文（不是 popover/sheet，是獨立視窗），
 // 透過 AdvancedBibleQueryApp 的第二個 WindowGroup(for: UUID.self) 開啟
@@ -11,18 +10,8 @@ struct BibleSearchResultView: View {
     @State private var filterText = ""
     @State private var currentMatchIndex = 0
 
-    @State private var isGeneratingKeynote = false
-    // 「同時匯出 PNG 圖片」勾選框記住上次的選擇：常常只是要把經文貼進簡報、不需要出圖
-    @AppStorage("generateKeynoteExportImages") private var exportImages = true
-    @State private var generateSuccessMessage = ""
-    @State private var isGenerateSuccessDisplaying = false
-    @State private var generateErrorDetail: String?
-    @State private var isGenerateErrorDisplaying = false
-
-    // 專案根目錄的 keynotes/ 底下放現成的範本檔，挑範本檔的面板預設從這裡開，使用者少翻幾層資料夾
-    private var defaultTemplateDir: URL {
-        RemaPaths.repositoryRoot.appendingPathComponent("keynotes")
-    }
+    // 產生 Keynote 的整個流程（挑範本、母片、輸出資料夾）在 KeynoteGenerationModel，跟進階查詢的結果頁共用
+    @StateObject private var keynote = KeynoteGenerationModel()
 
     var result: BibleSearchResult? {
         guard let resultID else { return nil }
@@ -40,15 +29,9 @@ struct BibleSearchResultView: View {
         }
     }
 
-    // 分享／複製整段查詢結果用的純文字，排版跟畫面上一節一節疊著看到的一樣
-    // （書卷 章:節 · 譯本 + 內容），不是丟一包 JSON 給別人看
+    // 分享／複製用的純文字（見 Pure/BibleSearchResult+ShareText.swift）
     private var shareText: String {
-        guard let result else { return "" }
-        return result.verses.map { verseGroup in
-            verseGroup.translations.map { translation in
-                "\(translation.book) \(verseGroup.chapter):\(verseGroup.verse) · \(translation.translation)\n\(translation.content)"
-            }.joined(separator: "\n\n")
-        }.joined(separator: "\n\n")
+        result?.shareText ?? ""
     }
 
     // 把 shareText 寫成暫存檔給分享用（見 SharingPickerButtonView 的說明：AirDrop 對純文字
@@ -93,205 +76,7 @@ struct BibleSearchResultView: View {
             }
         }
         .frame(minWidth: 420, minHeight: 400)
-        .sheet(isPresented: $isGenerateErrorDisplaying) {
-            ErrorDetailView(detail: generateErrorDetail ?? "", isPresented: $isGenerateErrorDisplaying)
-        }
-        .sheet(isPresented: $isGenerateSuccessDisplaying) {
-            ErrorDetailView(
-                title: "Keynote 已產生",
-                detail: generateSuccessMessage,
-                isPresented: $isGenerateSuccessDisplaying
-            )
-        }
-    }
-
-    // 依序跳範本選擇、母片選單、輸出資料夾面板，都選好才真的動 Keynote（osascript 開檔/加投影片/匯出/關檔），
-    // 使用者取消任一步就整個放棄，不做部分執行。開著的檔案清單、母片清單都要透過 osascript 問 Keynote
-    // （母片那步約要等幾秒），所以一開始就把 isGeneratingKeynote 設起來，讓工具列按鈕轉圈、也擋住重複點擊
-    private func generateKeynote(for result: BibleSearchResult) {
-        guard !isGeneratingKeynote else { return }
-
-        isGeneratingKeynote = true
-        Task.detached {
-            // 問不到開著的檔案（例如沒給 Keynote 自動化權限）不算錯，直接退回只用檔案面板挑範本
-            let openDocuments = (try? listKeynoteOpenDocuments().get()) ?? []
-            await MainActor.run {
-                guard let templateURL = pickTemplate(openDocuments: openDocuments) else {
-                    isGeneratingKeynote = false
-                    return
-                }
-                chooseMasterAndGenerate(for: result, templateURL: templateURL)
-            }
-        }
-    }
-
-    private func chooseMasterAndGenerate(for result: BibleSearchResult, templateURL: URL) {
-        Task.detached {
-            let layoutsOutcome = listKeynoteLayouts(templatePath: templateURL.path)
-            await MainActor.run {
-                switch layoutsOutcome {
-                case .success(let layouts):
-                    guard let options = pickGenerateOptions(layouts: layouts),
-                          let outputDirURL = pickOutputDirectory(exportImages: options.exportImages)
-                    else {
-                        isGeneratingKeynote = false
-                        return
-                    }
-                    runGenerateKeynote(
-                        for: result,
-                        templateURL: templateURL,
-                        outputDirURL: outputDirURL,
-                        masterName: options.masterName,
-                        exportImages: options.exportImages
-                    )
-                case .failure(let error):
-                    isGeneratingKeynote = false
-                    showGenerateError(error)
-                }
-            }
-        }
-    }
-
-    private func runGenerateKeynote(
-        for result: BibleSearchResult,
-        templateURL: URL,
-        outputDirURL: URL,
-        masterName: String?,
-        exportImages: Bool
-    ) {
-        let rawText = result.searchDsl
-        let enabledTokens = result.config.enabledTokens
-        let resultPlaceholders = store.placeholders
-
-        Task.detached {
-            let outcome = await generateBibleKeynote(
-                rawText: rawText,
-                enabledTokens: enabledTokens,
-                templatePath: templateURL.path,
-                outputDir: outputDirURL.path,
-                placeholders: resultPlaceholders,
-                masterName: masterName,
-                exportImages: exportImages
-            )
-            await MainActor.run {
-                isGeneratingKeynote = false
-                switch outcome {
-                case .success(let (status, exportDir, keynotePath, warnings)):
-                    var lines = [status]
-                    if let exportDir { lines.append("輸出位置：\(exportDir)") }
-                    if let keynotePath { lines.append("簡報已存成並保持開啟：\(keynotePath)") }
-                    lines.append(contentsOf: warnings)
-                    generateSuccessMessage = lines.joined(separator: "\n")
-                    isGenerateSuccessDisplaying = true
-                case .failure(let error):
-                    showGenerateError(error)
-                }
-            }
-        }
-    }
-
-    private func showGenerateError(_ error: GenerateKeynoteError) {
-        let detail = [error.message, error.detail].compactMap { $0 }.filter { !$0.isEmpty }
-        generateErrorDetail = detail.joined(separator: "\n\n---\n\n")
-        isGenerateErrorDisplaying = true
-    }
-
-    // 母片選單第一項是「沿用第 1 張投影片的母片」（masterName 為 nil，也就是原本的行為），其後列出範本裡所有母片；
-    // 下面再一個「同時匯出 PNG 圖片」勾選框。回傳 nil 代表使用者按了取消；
-    // 用一層 struct 包起來，才分得出「取消」跟「選了預設母片」
-    private struct GenerateOptions {
-        let masterName: String?
-        let exportImages: Bool
-    }
-
-    private func pickGenerateOptions(layouts: [String]) -> GenerateOptions? {
-        let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 280, height: 26), pullsDown: false)
-        popup.addItem(withTitle: "沿用第 1 張投影片的母片")
-        if !layouts.isEmpty {
-            popup.menu?.addItem(.separator())
-            // 用 NSMenuItem 直接加，不用 addItems(withTitles:)：後者遇到同名項目會把前一個蓋掉
-            for layout in layouts {
-                popup.menu?.addItem(NSMenuItem(title: layout, action: nil, keyEquivalent: ""))
-            }
-        }
-
-        let exportCheckbox = NSButton(checkboxWithTitle: "同時匯出 PNG 圖片", target: nil, action: nil)
-        exportCheckbox.state = exportImages ? .on : .off
-
-        let stack = NSStackView(views: [popup, exportCheckbox])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 10
-        stack.frame = NSRect(x: 0, y: 0, width: 280, height: 56)
-
-        let alert = NSAlert()
-        alert.messageText = "選擇母片"
-        alert.informativeText = "新投影片會套用這張母片，母片裡的文字框內容要跟 placeholder 對得上才會被替換。簡報會存成 .key 並保持開啟；不勾匯出圖片就只貼上投影片。"
-        alert.accessoryView = stack
-        alert.addButton(withTitle: "下一步")
-        alert.addButton(withTitle: "取消")
-        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
-
-        exportImages = exportCheckbox.state == .on
-        return GenerateOptions(
-            masterName: popup.indexOfSelectedItem == 0 ? nil : popup.titleOfSelectedItem,
-            exportImages: exportImages
-        )
-    }
-
-    // Keynote 有開著（且存過檔）的文件就先跳選單讓使用者直接挑，最後一項「選擇其他檔案…」才開檔案面板；
-    // 沒有開著的文件就直接開檔案面板，跟原本一樣。產生時用的是範本的暫存複本（見 KeynoteRunner.with_template_copy），
-    // 開著的那份文件不會被動到，但也代表沒存檔的變更不會反映出來，所以有未儲存變更的項目要標出來
-    private func pickTemplate(openDocuments: [KeynoteOpenDocument]) -> URL? {
-        guard !openDocuments.isEmpty else { return pickTemplateFile() }
-
-        let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 320, height: 26), pullsDown: false)
-        // 用 NSMenuItem 直接加，不用 addItems(withTitles:)：後者遇到同名項目（不同資料夾的同名檔）會把前一個蓋掉
-        for document in openDocuments {
-            let url = URL(fileURLWithPath: document.path)
-            let title = url.lastPathComponent + (document.modified ? "（有未儲存的變更）" : "")
-            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-            item.toolTip = document.path
-            popup.menu?.addItem(item)
-        }
-        popup.menu?.addItem(.separator())
-        popup.menu?.addItem(NSMenuItem(title: "選擇其他檔案…", action: nil, keyEquivalent: ""))
-
-        let alert = NSAlert()
-        alert.messageText = "選擇 Keynote 範本"
-        alert.informativeText = "可以直接使用 Keynote 中開著的檔案。產生時會用檔案上次儲存的內容，不會更動開著的文件；有未儲存的變更請先存檔。"
-        alert.accessoryView = popup
-        alert.addButton(withTitle: "下一步")
-        alert.addButton(withTitle: "取消")
-        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
-
-        let index = popup.indexOfSelectedItem
-        guard openDocuments.indices.contains(index) else { return pickTemplateFile() }
-        return URL(fileURLWithPath: openDocuments[index].path)
-    }
-
-    private func pickTemplateFile() -> URL? {
-        let panel = NSOpenPanel()
-        panel.title = "選擇 Keynote 範本"
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = [UTType(filenameExtension: "key")].compactMap { $0 }
-        if FileManager.default.fileExists(atPath: defaultTemplateDir.path) {
-            panel.directoryURL = defaultTemplateDir
-        }
-        return panel.runModal() == .OK ? panel.url : nil
-    }
-
-    // 不出圖時資料夾只用來放產生的 .key，標題跟著改，免得使用者以為還會輸出圖片
-    private func pickOutputDirectory(exportImages: Bool) -> URL? {
-        let panel = NSOpenPanel()
-        panel.title = exportImages ? "選擇投影片輸出資料夾" : "選擇簡報存放資料夾"
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.allowsMultipleSelection = false
-        return panel.runModal() == .OK ? panel.url : nil
+        .keynoteGenerationSheets(keynote)
     }
 
     // 用連續的 VStack 排版（不是 List），視覺上是一整段文字，
@@ -316,16 +101,16 @@ struct BibleSearchResultView: View {
     private func searchNavigationToolbar(proxy: ScrollViewProxy) -> some ToolbarContent {
         ToolbarItem {
             Button {
-                if let result { generateKeynote(for: result) }
+                if let result { keynote.generate(for: result, placeholders: store.placeholders) }
             } label: {
-                if isGeneratingKeynote {
+                if keynote.isGenerating {
                     ProgressView().controlSize(.small)
                 } else {
                     Image(systemName: "hammer")
                 }
             }
             .keyboardShortcut("b", modifiers: [.command])
-            .disabled(result == nil || isGeneratingKeynote)
+            .disabled(result == nil || keynote.isGenerating)
             .help("產生 Keynote")
         }
         ToolbarItem {

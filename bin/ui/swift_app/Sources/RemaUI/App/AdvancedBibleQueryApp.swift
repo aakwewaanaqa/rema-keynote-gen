@@ -23,7 +23,7 @@ struct AdvancedBibleQueryApp: App {
         .windowResizability(.contentSize)
 
         WindowGroup("進階查詢", id: "bible-query") {
-            AdvancedBibleQueryView()
+            BibleQueryView()
                 .environmentObject(resultStore)
                 .defaultAppStorage(AppDefaults.store)
         }

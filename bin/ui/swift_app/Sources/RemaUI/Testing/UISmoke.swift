@@ -17,6 +17,8 @@ import Vision
 @MainActor
 enum UISmoke {
     nonisolated static let suiteName = "com.ponito.AdvancedBibleQueryApp.ui-smoke"
+    // 叫進階查詢視窗（BibleQueryView）切到某個分頁，object 是 BibleQueryTab
+    nonisolated static let selectTabNotification = Notification.Name("RemaUISmokeSelectBibleQueryTab")
 
     private static let env = ProcessInfo.processInfo.environment
     static let outDir: URL? = env["REMA_UI_SMOKE_OUT"].map { URL(fileURLWithPath: $0, isDirectory: true) }
@@ -87,7 +89,13 @@ enum UISmoke {
             // 首頁是啟動時就開好的
             await capture(name: "home", window: NSApp.windows.first { $0.isVisible && $0.title == "Rema 工具" })
 
-            await open(name: "bible-query") { openWindow(id: "bible-query") }
+            // 進階查詢：一個視窗三個分頁，開出來預設在「查詢」，再依序切到「記錄」「經文查詢結果」各截一次
+            if let queryWindow = await open(name: "bible-query", action: { openWindow(id: "bible-query") }) {
+                for (name, tab) in [("bible-history", BibleQueryTab.history), ("bible-results", .result)] {
+                    NotificationCenter.default.post(name: selectTabNotification, object: tab)
+                    await capture(name: name, window: queryWindow)
+                }
+            }
             if let first = store.results.first {
                 await open(name: "bible-result") { openWindow(value: first.id) }
             } else {
@@ -102,7 +110,8 @@ enum UISmoke {
         }
     }
 
-    private static func open(name: String, action: () -> Void) async {
+    @discardableResult
+    private static func open(name: String, action: () -> Void) async -> NSWindow? {
         let before = Set(NSApp.windows.map(ObjectIdentifier.init))
         action()
         var window: NSWindow?
@@ -112,6 +121,7 @@ enum UISmoke {
             if window != nil { break }
         }
         await capture(name: name, window: window)
+        return window
     }
 
     private static func capture(name: String, window: NSWindow?) async {
@@ -192,13 +202,31 @@ enum UISmoke {
     /// 所以再用 Vision OCR 讀截圖上實際畫出來的字（App 內處理，不需要額外權限）
     private static func recognizeText(_ image: CGImage) async -> [String] {
         await Task.detached {
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.recognitionLanguages = ["zh-Hant", "en-US"]
-            request.usesLanguageCorrection = false
-            try? VNImageRequestHandler(cgImage: image).perform([request])
-            return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+            // 原圖跟放大 3 倍各辨識一次、結果合併（只給 OCR 用，存檔的 PNG 不變）：
+            // 原圖（1 倍）常漏讀表格裡的小字、淺灰色字（例如記錄頁的「譯本」欄），
+            // 放大後讀得到那些，但反而會把路徑裡的「/tmp」讀成「/mp」——兩種各有盲點，合併最穩
+            var images = [image]
+            if let big = upscaled(image, by: 3) { images.append(big) }
+            return images.flatMap { target -> [String] in
+                let request = VNRecognizeTextRequest()
+                request.recognitionLevel = .accurate
+                request.recognitionLanguages = ["zh-Hant", "en-US"]
+                request.usesLanguageCorrection = false
+                try? VNImageRequestHandler(cgImage: target).perform([request])
+                return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+            }
         }.value
+    }
+
+    nonisolated private static func upscaled(_ image: CGImage, by scale: Int) -> CGImage? {
+        let width = image.width * scale, height = image.height * scale
+        guard let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage()
     }
 
     /// 走訪 accessibility 樹收集畫面上的文字（label、title、value）。

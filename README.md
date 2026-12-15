@@ -44,7 +44,7 @@ RemaUI/                           SwiftUI 介面（library；Xcode 看 #Preview 
 ├── App/          App（各視窗的 WindowGroup）、RemaAppLauncher（啟動流程）
 ├── Views/        畫面
 │   ├── Home/         首頁
-│   ├── BibleQuery/   查經文（Prototype/ = 還沒接進 App 的新排版原型）
+│   ├── BibleQuery/   查經文：BibleQueryView（查詢／記錄／經文查詢結果三分頁）、結果獨立視窗
 │   ├── Lyrics/       歌詞整理、歌詞產生 Keynote
 │   └── Components/   共用元件（FlowLayout、錯誤詳情、查詢中彈窗、空狀態提示）
 ├── Models/       資料型別（Codable struct／enum，只有資料）
@@ -72,7 +72,7 @@ RemaCore/                         核心邏輯（不依賴 UI，單元測試都�
 
 1. 打包出真的 `.app`，以 smoke 模式啟動（UserDefaults 改用獨立的 suite，不會動到平常的資料）
 2. 先塞入舊版存檔 `Tests/UISmoke/fixtures/legacy_state.json`，驗證升級後舊資料還讀得出來
-3. 依序打開首頁、進階查詢、查詢結果、歌詞整理、歌詞產生 Keynote，每頁截圖，
+3. 依序打開首頁、進階查詢（查詢／記錄／經文查詢結果三個分頁）、查詢結果視窗、歌詞整理、歌詞產生 Keynote，每頁截圖，
    用 accessibility＋Vision OCR 抓畫面上的文字，比對 `Tests/UISmoke/expectations.json`
 4. 輸出到 `bin/ui/swift_app/.build/ui-smoke/`：`report.json` 和各頁 PNG
 
