@@ -34,8 +34,10 @@ struct QueryPage: View {
                 .controlSize(.large)
                 .disabled(!canQuery)
                 .help(disabledReason ?? "查詢經文（Enter）")
-                .remaPopoverTip(.query)
             }
+
+            // 使用提示（macOS 14 以上）：卡片放在輸入框下面、譯本那排上面，關掉後就不佔位置
+            RemaInlineTip(.query)
 
             HStack(spacing: 4) {
                 Spacer()

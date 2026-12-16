@@ -2,19 +2,20 @@ import SwiftUI
 import TipKit
 
 // 使用提示（Apple TipKit）。TipKit 要 macOS 14 以上，但 App 支援到 macOS 13（Package.swift、Info.plist），
-// 所以提示 struct 都標 @available(macOS 14, *)，畫面上一律透過 .remaPopoverTip(...) / RemaInlineTip(...) 掛，
-// 這兩個在 macOS 13 什麼都不做：舊系統照常運作，只是沒有提示。
+// 所以提示 struct 都標 @available(macOS 14, *)，畫面上一律透過 RemaInlineTip(...) 掛，
+// 它在 macOS 13 什麼都不做：舊系統照常運作，只是沒有提示。
 //
-// 提示一覽（加新提示：在 RemaTip 加一個 case、寫一個 Tip struct、在下面兩個 switch 補上）：
-//   query            查詢分頁的「查詢」按鈕（popover，往下長）
+// 提示一覽（加新提示：在 RemaTip 加一個 case、寫一個 Tip struct、在 RemaInlineTip 的 switch 補上）：
+//   query            查詢分頁輸入框下面、譯本那排上面（卡片 TipView）
 //   history          記錄分頁表格上方（卡片 TipView）
 //   requery          結果分頁經文下方、譯本開關＋重新查詢那排的上面（卡片 TipView）
 //   generateKeynote  結果分頁 placeholders 下方、「產生 Keynote」那排的上面（卡片 TipView）
 //
-// 為什麼結果頁用卡片、查詢頁用 popover（實測）：
-// - macOS 上 popoverTip 的 arrowEdge 改了位置也不變，系統都把提示放在按鈕上方，會伸出視窗邊緣。
-//   查詢按鈕只有一個、伸出一點還好；結果頁的按鈕都擠在視窗右下角，popover 會伸出視窗或蓋住 placeholders 表格，
-//   卡片放在對應那排上方比較清楚，錄影也比較乾淨
+// 為什麼全部用卡片、不用 popoverTip（實測）：
+// - macOS 上 popoverTip 的 arrowEdge 改了位置也不變，系統自己決定提示往哪邊長，會伸出視窗邊緣
+// - 查詢按鈕的 popover 實際在螢幕上被撐成一大片模糊面板、跑到視窗右邊外面，沒有貼在按鈕上
+// 卡片放在對應的輸入框／按鈕那排旁邊，位置固定在視窗裡，錄影也比較乾淨。
+// 卡片的文字要用位置描述（「上面的輸入框」「下面那排」），不要寫「按這裡」，免得讓人以為指著某個按鈕
 //
 // 錄影用的「每次都顯示全部提示」只有 Debug 版有，見 DebugTipsCommands.swift
 
@@ -25,7 +26,7 @@ enum RemaTip {
 @available(macOS 14, *)
 struct QueryTip: Tip {
     var title: Text { Text("查經文") }
-    var message: Text? { Text("輸入經文（例如「約3:16」「詩23」），或點下面的書卷選章，再按「查詢」。查到後會自動跳到結果。") }
+    var message: Text? { Text("在上面的輸入框打經文（例如「約3:16」「詩23」），或從下面的書卷選章帶入，再按 Enter 或「查詢」。查到後會自動跳到結果。") }
     var image: Image? { Image(systemName: "magnifyingglass") }
 }
 
@@ -48,23 +49,6 @@ struct GenerateKeynoteTip: Tip {
     var title: Text { Text("產生 Keynote") }
     var message: Text? { Text("按下面的「產生 Keynote」，會把這段經文依上面的 placeholder 套進 Keynote 範本，接著請你選範本、母片和輸出資料夾。") }
     var image: Image? { Image(systemName: "play.rectangle") }
-}
-
-extension View {
-    /// 在這個元件旁邊用 popover 顯示提示；macOS 13 原樣不動
-    @ViewBuilder
-    func remaPopoverTip(_ tip: RemaTip, arrowEdge: Edge = .top) -> some View {
-        if #available(macOS 14, *) {
-            switch tip {
-            case .query: popoverTip(QueryTip(), arrowEdge: arrowEdge)
-            case .history: popoverTip(HistoryTip(), arrowEdge: arrowEdge)
-            case .requery: popoverTip(RequeryTip(), arrowEdge: arrowEdge)
-            case .generateKeynote: popoverTip(GenerateKeynoteTip(), arrowEdge: arrowEdge)
-            }
-        } else {
-            self
-        }
-    }
 }
 
 /// 直接放在版面裡的提示卡片（TipView），關掉後就不佔位置；macOS 13 不顯示
