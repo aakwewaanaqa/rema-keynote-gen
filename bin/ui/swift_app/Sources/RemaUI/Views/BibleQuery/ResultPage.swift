@@ -133,6 +133,11 @@ private struct ResultContent: View {
                 }
             }
 
+            // 使用提示（macOS 14 以上）：說明下面這排譯本開關＋重新查詢。
+            // 結果頁的提示都用卡片不用 popover：按鈕在視窗右下角，popover 會伸出視窗或蓋住表格（見 Tips/RemaTips.swift）
+            RemaInlineTip(.requery)
+                .padding([.horizontal, .bottom], 12)
+
             Divider()
 
             // 底部列：譯本開關（預設是這筆原本查的）＋ 重新查詢（高度跟右邊「產生 Keynote」列對齊）
@@ -223,6 +228,12 @@ struct PlaceholderSection: View {
                     .help(placeholders.count <= 1 ? "至少要留一列" : "刪除這列")
                 }
                 .width(28)
+            }
+
+            // 使用提示（macOS 14 以上）：說明下面的「產生 Keynote」；用卡片的原因見 ResultContent 的 requery 提示
+            if generate != nil {
+                RemaInlineTip(.generateKeynote)
+                    .padding(12)
             }
 
             Divider()

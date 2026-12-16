@@ -9,6 +9,9 @@ public enum RemaAppLauncher {
         // UI smoke test 模式（REMA_UI_SMOKE_OUT）要在任何 store 讀 UserDefaults 之前先塞好 fixture
         UISmoke.prepareDefaults()
 
+        // 使用提示（TipKit，macOS 14 以上才有）：要在任何畫面出現之前設定好
+        RemaTips.configure()
+
         // `swift run` 這種裸執行檔預設不是「正常前景 App」，鍵盤輸入焦點不會轉過來
         // （即使畫面被 activate 拉到最前面，打字還是會跑進原本的 Terminal），要先設成 .regular
         NSApplication.shared.setActivationPolicy(.regular)

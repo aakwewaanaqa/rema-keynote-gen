@@ -21,6 +21,8 @@ struct AdvancedBibleQueryApp: App {
         }
         .defaultSize(width: 680, height: 320)
         .windowResizability(.contentSize)
+        // Debug 版才有的「提示（錄影）」選單（見 Tips/DebugTipsCommands.swift），Release 版不會出現
+        .debugTipsCommands()
 
         WindowGroup("進階查詢", id: "bible-query") {
             BibleQueryView()
