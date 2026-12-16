@@ -26,28 +26,28 @@ enum RemaTip {
 @available(macOS 14, *)
 struct QueryTip: Tip {
     var title: Text { Text("查經文") }
-    var message: Text? { Text("在上面的輸入框打經文（例如「約3:16」「詩23」），或從下面的書卷選章帶入，再按 Enter 或「查詢」。查到後會自動跳到結果。") }
+    var message: Text? { Text("在上面的輸入框打經文（例如「約3:16」「詩23」），或從下面的書卷選章帶入，再按 Enter 或「查詢」就好。查到後會自動跳到結果。") }
     var image: Image? { Image(systemName: "magnifyingglass") }
 }
 
 @available(macOS 14, *)
 struct HistoryTip: Tip {
     var title: Text { Text("查詢記錄") }
-    var message: Text? { Text("查過的經文都在這裡，最新的在最上面。點一列就能打開那筆結果；按垃圾桶或右鍵可以刪除。") }
+    var message: Text? { Text("查過的經文都會留在這裡，最新的在最上面。點一下那一列就能再打開；不需要的，按垃圾桶或右鍵就能刪掉。") }
     var image: Image? { Image(systemName: "clock") }
 }
 
 @available(macOS 14, *)
 struct RequeryTip: Tip {
     var title: Text { Text("換譯本重查") }
-    var message: Text? { Text("在下面這排多勾或取消譯本，再按「重新查詢」，就會用同一段經文重新查一次。原本那筆記錄會留著。") }
+    var message: Text? { Text("想多看或少看一個譯本嗎？在下面這排勾一勾，旁邊的按鈕會變成「用新譯本查詢」，按下去就會用同一段經文重新查一次。原本那筆記錄也會好好留著，不用擔心。") }
     var image: Image? { Image(systemName: "arrow.clockwise") }
 }
 
 @available(macOS 14, *)
 struct GenerateKeynoteTip: Tip {
     var title: Text { Text("產生 Keynote") }
-    var message: Text? { Text("按下面的「產生 Keynote」，會把這段經文依上面的 placeholder 套進 Keynote 範本，接著請你選範本、母片和輸出資料夾。") }
+    var message: Text? { Text("按下面的「產生 Keynote」，就會照上面 Placeholders 的設定，把這段經文放進 Keynote 範本。接著照著跳出來的視窗，選範本、母片（投影片的版面）和存放的位置就好。") }
     var image: Image? { Image(systemName: "play.rectangle") }
 }
 
