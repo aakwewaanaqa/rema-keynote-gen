@@ -34,6 +34,7 @@ struct QueryPage: View {
                 .controlSize(.large)
                 .disabled(!canQuery)
                 .help(disabledReason ?? "查詢經文（Enter）")
+                .remaPopoverTip(.query)
             }
 
             HStack(spacing: 4) {

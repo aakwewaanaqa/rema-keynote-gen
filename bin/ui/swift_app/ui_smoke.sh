@@ -31,10 +31,11 @@ rm -rf "$OUT" && mkdir -p "$OUT"
 mkdir -p /tmp/rema-ui-smoke/歌詞   # fixture 裡記住的歌詞資料夾，讓頁面能正常算出 .txt 數量
 
 echo "==> real run：$APP_BIN"
+# -ApplePersistenceIgnoreState：不要還原上次關掉時開著的視窗，不然畫面上會多出舊視窗干擾檢查
 REMA_UI_SMOKE_OUT="$OUT" \
 REMA_UI_SMOKE_FIXTURE="$PWD/Tests/UISmoke/fixtures/legacy_state.json" \
 REMA_UI_SMOKE_EXPECT="$PWD/Tests/UISmoke/expectations.json" \
-  "$APP_BIN" >"$OUT/app.log" 2>&1
+  "$APP_BIN" -ApplePersistenceIgnoreState YES >"$OUT/app.log" 2>&1
 STATUS=$?
 
 if [ ! -f "$OUT/report.json" ]; then

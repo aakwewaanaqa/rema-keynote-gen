@@ -33,7 +33,21 @@ make run.ui            # 編譯、打包並開啟 App
 make do.test.all       # 跑單元測試
 make do.test.network   # 連同會打外部聖經網站的測試一起跑
 make do.test.ui        # UI smoke test：真的跑 App，確認每個舊頁面都沒壞
+make run.ui.debug      # 打包並開啟 Debug 版（錄教學影片用，有「提示（錄影）」選單）
 ```
+
+### 錄教學影片：顯示全部使用提示
+
+App 用 Apple 的 TipKit 在進階查詢的三個分頁加了使用提示（macOS 14 以上才有，macOS 13 照常運作、只是沒有提示），
+定義在 `Sources/RemaUI/Tips/RemaTips.swift`。提示看過、關掉就不會再出現，錄影時用 Debug 版的開關讓它們每次都出現：
+
+1. `make run.ui.debug`（= `bin/ui/swift_app/package_app.sh debug`，產出 `AdvancedBibleQueryApp-Debug.app` 並開啟）
+2. 選單列「提示（錄影）」→ 勾「錄影模式：每次都顯示全部提示」→ 按「立即重新開啟」
+3. 想讓提示回到第一次使用的狀態：「提示（錄影）」→「重置提示記錄並重新開啟」
+
+也可以不用選單，直接加啟動參數（只影響那一次）：
+`AdvancedBibleQueryApp-Debug.app/Contents/MacOS/AdvancedBibleQueryApp -RemaDebugShowAllTips YES`
+（重置用 `-RemaDebugResetTips YES`）。Release 版（`package_app.sh`、`release_app.sh`）沒有這個選單。
 
 程式碼依「角色」分資料夾（都在 `bin/ui/swift_app/Sources/` 底下）：
 
@@ -51,6 +65,7 @@ RemaUI/                           SwiftUI 介面（library；Xcode 看 #Preview 
 ├── Stores/       ObservableObject：畫面狀態、存檔（UserDefaults）
 ├── Services/     呼叫 RemaCore 做有副作用的事（查詢、產生 Keynote）
 ├── Pure/         純函式（不碰檔案、網路、UI）
+├── Tips/         使用提示（TipKit，macOS 14 以上才顯示）、Debug 版的錄影開關
 ├── Previews/     #Preview 和假資料（PreviewSamples）
 └── Testing/      UI smoke test
 

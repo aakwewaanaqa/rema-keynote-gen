@@ -4,6 +4,11 @@ run.ui:
 	$(SWIFT_APP)/package_app.sh
 	open $(SWIFT_APP)/AdvancedBibleQueryApp.app
 
+# Debug 版：錄教學影片用，多一個「提示（錄影）」選單（見 README「錄教學影片」）
+run.ui.debug:
+	$(SWIFT_APP)/package_app.sh debug
+	open $(SWIFT_APP)/AdvancedBibleQueryApp-Debug.app
+
 do.test.all:
 	cd $(SWIFT_APP) && swift test
 
