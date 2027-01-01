@@ -46,6 +46,10 @@ final class BibleSearchResultStore: ObservableObject {
     // false = 只在記憶體裡，不讀也不寫 UserDefaults（給 #Preview 用，免得預覽讀到／蓋掉真的存檔）
     private let persists: Bool
 
+    // App（AdvancedBibleQueryApp 的 @StateObject）跟 Spotlight 的查經文 intent（SpotlightLookupHandoff）共用這一份；
+    // 各自 new 一個的話，兩份都會把自己記憶體裡的內容整包寫回 UserDefaults，互相蓋掉對方新增的紀錄
+    static let shared = BibleSearchResultStore()
+
     init() {
         persists = true
         load()

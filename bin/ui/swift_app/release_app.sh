@@ -31,8 +31,9 @@ fi
 echo "==> universal 編譯（arm64 + x86_64）"
 # 會出現「x86_64 is deprecated for your deployment target」警告，那是看這台電腦的系統版本，
 # 實際產物的最低版本仍是 Package.swift 的 macOS 13（可用 vtool -show-build 確認）
-swift build -c release --arch arm64 --arch x86_64
-BIN_PATH="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/$APP_NAME"
+source ./gen_appintents_metadata.sh   # APPINTENTS_SWIFT_FLAGS（說明見 gen_appintents_metadata.sh）
+swift build -c release --arch arm64 --arch x86_64 "${APPINTENTS_SWIFT_FLAGS[@]}"
+BIN_PATH="$(swift build -c release --arch arm64 --arch x86_64 "${APPINTENTS_SWIFT_FLAGS[@]}" --show-bin-path)/$APP_NAME"
 
 DIST="dist"
 APP_BUNDLE="$DIST/$APP_NAME.app"
@@ -43,6 +44,8 @@ cp Info.plist "$APP_BUNDLE/Contents/Info.plist"
 
 # 把執行檔裡記錯的 SDK 版本改回實際版本，不然 App 會被當成舊 App、沒有新的玻璃質感（說明見 fix_sdk_version.sh）
 ./fix_sdk_version.sh "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
+# Spotlight 查經文捷徑用的 App Intents metadata（說明見 gen_appintents_metadata.sh）
+./gen_appintents_metadata.sh release "$APP_BUNDLE" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP_BUNDLE/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$APP_BUNDLE/Contents/Info.plist"
 
