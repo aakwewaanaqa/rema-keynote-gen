@@ -61,6 +61,7 @@ public enum LyricsBatchGenerator {
             template: template,
             slideGroups: sections.flatMap(\.slideGroups),
             placeholders: parsed.placeholders,
+            slideStyles: sections.flatMap(\.slideStyles),
             outputDir: songDir,
             savePath: keynotePath,
             keepOpen: false

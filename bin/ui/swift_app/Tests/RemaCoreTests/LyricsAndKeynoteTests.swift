@@ -43,6 +43,35 @@ final class LyricsParserTests: XCTestCase {
         let result = LyricsParser.parse("# A\nx\ny")
         XCTAssertEqual(result.sections[0].slideGroups, [["x", "y"]])
     }
+
+    func testTrailingAnnotationSetsLineStyle() {
+        let text = """
+        #! placeholders=cn,en
+        # Bridge
+        日與夜 禱告的聲永不停歇 # size=80
+        Day and night, night and day let incense arise # size=45 font=HelveticaNeue-Bold
+
+        第二張沒標註
+        Second slide
+        # end Bridge
+        """
+        let section = LyricsParser.parse(text).sections[0]
+        XCTAssertEqual(section.slideGroups, [
+            ["日與夜 禱告的聲永不停歇", "Day and night, night and day let incense arise"],
+            ["第二張沒標註", "Second slide"],
+        ])
+        XCTAssertEqual(section.slideStyles, [
+            [TextStyle(size: 80), TextStyle(size: 45, font: "HelveticaNeue-Bold")],
+            [TextStyle(), TextStyle()],
+        ])
+    }
+
+    // 用最後一個 # 切；後面不是 key=value 就整行當歌詞（例如 C#、#1）
+    func testHashWithoutKeyValueStaysInLyrics() {
+        let section = LyricsParser.parse("# A\nWe're #1\nC# 調 # size=60\n# end A").sections[0]
+        XCTAssertEqual(section.slideGroups, [["We're #1", "C# 調"]])
+        XCTAssertEqual(section.slideStyles, [[TextStyle(), TextStyle(size: 60)]])
+    }
 }
 
 final class KeynoteRunnerTests: XCTestCase {
@@ -80,10 +109,22 @@ final class KeynoteRunnerTests: XCTestCase {
         XCTAssertFalse(script.contains("activate"))
     }
 
+    // 樣式要接在換文字之後，不然換文字會把剛設的樣式蓋掉；沒設的屬性不輸出（沿用範本）
+    func testBuildScriptAppliesStyleAfterSettingText() {
+        let script = KeynoteRunner.buildScript(
+            document: URL(fileURLWithPath: "/tmp/t.key"), slideGroups: [["一", "two"]], placeholders: ["cn", "en"],
+            slideStyles: [[TextStyle(size: 80), TextStyle()]],
+            exportDir: nil, masterName: nil, finish: .discard)
+        XCTAssertTrue(script.contains(#"set object text of t to "一""# + "\n" + "          set size of object text of t to 80"))
+        XCTAssertFalse(script.contains("set font"))
+        XCTAssertEqual(script.components(separatedBy: "set size").count, 2)
+    }
+
     // 只驗證 AppleScript 語法能被 osascript 編譯，不真的叫 Keynote
     func testBuildScriptCompiles() throws {
         let script = KeynoteRunner.buildScript(
             document: URL(fileURLWithPath: "/tmp/t.key"), slideGroups: [["含\"引號\"", "line\nbreak"]], placeholders: ["a", "b"],
+            slideStyles: [[TextStyle(size: 45.5, font: "PingFangTC-Regular"), TextStyle()]],
             exportDir: URL(fileURLWithPath: "/tmp/out"), masterName: nil, finish: .discard)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osacompile")

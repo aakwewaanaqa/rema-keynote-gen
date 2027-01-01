@@ -24,6 +24,7 @@ public enum KeynoteRunner {
         template: URL,
         slideGroups: [[String]],
         placeholders: [String],
+        slideStyles: [[TextStyle]] = [],
         outputDir: URL,
         masterName: String? = nil,
         savePath: URL? = nil,
@@ -37,12 +38,12 @@ public enum KeynoteRunner {
         if let savePath {
             try fm.copyItem(at: template, to: savePath)
             try runOsascript(buildScript(
-                document: savePath, slideGroups: slideGroups, placeholders: placeholders,
+                document: savePath, slideGroups: slideGroups, placeholders: placeholders, slideStyles: slideStyles,
                 exportDir: exportDir, masterName: masterName, finish: keepOpen ? .saveAndKeepOpen : .saveAndClose))
         } else {
             try withTemplateCopy(template) { copy in
                 _ = try runOsascript(buildScript(
-                    document: copy, slideGroups: slideGroups, placeholders: placeholders,
+                    document: copy, slideGroups: slideGroups, placeholders: placeholders, slideStyles: slideStyles,
                     exportDir: exportDir, masterName: masterName, finish: .discard))
             }
         }
@@ -138,7 +139,7 @@ public enum KeynoteRunner {
     }
 
     static func buildScript(
-        document: URL, slideGroups: [[String]], placeholders: [String],
+        document: URL, slideGroups: [[String]], placeholders: [String], slideStyles: [[TextStyle]] = [],
         exportDir: URL?, masterName: String?, finish: Finish
     ) -> String {
         let baseLayout: String
@@ -148,12 +149,18 @@ public enum KeynoteRunner {
             baseLayout = "base slide of slide 1"
         }
 
-        let addSlides = slideGroups.map { group -> String in
+        let addSlides = slideGroups.enumerated().map { slideIndex, group -> String in
+            let styles = slideIndex < slideStyles.count ? slideStyles[slideIndex] : []
             let setTexts = placeholders.enumerated().map { i, ph in
                 let text = i < group.count ? group[i] : ""
+                let style = i < styles.count ? styles[i] : TextStyle()
+                // 樣式一定要接在換文字之後：set object text 會沿用佔位文字的樣式，先設樣式會被蓋掉
+                var styleLines = ""
+                if let size = style.size { styleLines += "\n          set size of object text of t to \(appleScriptNumber(size))" }
+                if let font = style.font { styleLines += "\n          set font of object text of t to \(q(font))" }
                 return """
                         if object text of t is equal to \(q(ph)) then
-                          set object text of t to \(q(text))
+                          set object text of t to \(q(text))\(styleLines)
                         end if
                 """
             }.joined(separator: "\n")
@@ -194,6 +201,11 @@ public enum KeynoteRunner {
             "end tell",
         ]
         return lines.joined(separator: "\n")
+    }
+
+    // 80 → "80"、45.5 → "45.5"
+    static func appleScriptNumber(_ value: Double) -> String {
+        value == value.rounded() ? String(Int(value)) : String(value)
     }
 
     static func q(_ str: String) -> String {
