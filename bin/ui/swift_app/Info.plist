@@ -22,6 +22,18 @@
     <true/>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
+    <!-- Spotlight 的「查經文」查完後，用 rema-bible://result/<id> 叫 App 打開結果視窗（見 Sources/RemaUI/App/SpotlightLookupHandoff.swift） -->
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>com.ponito.AdvancedBibleQueryApp.result</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>rema-bible</string>
+            </array>
+        </dict>
+    </array>
     <!-- 第一次控制 Keynote 時 macOS 跳的權限詢問視窗裡顯示的說明 -->
     <key>NSAppleEventsUsageDescription</key>
     <string>需要控制 Keynote 來開啟範本、產生投影片與匯出圖片。</string>

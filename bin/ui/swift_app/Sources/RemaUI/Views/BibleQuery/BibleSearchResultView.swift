@@ -187,40 +187,44 @@ struct BibleSearchResultView: View {
 // 對文字型別支援不穩定，不是這兩個 API 的問題。所以改成點下分享才把經文寫成暫存 .txt 檔，
 // 拿檔案去觸發分享，跟 Finder 分享檔案走同一條路。itemsProvider 用閉包延後到點擊當下才算，
 // 避免每次畫面重繪都在寫暫存檔。
-private final class SharingPickerButtonView: NSButton {
-    var itemsProvider: () -> [Any] = { [] }
-
-    convenience init() {
-        self.init(frame: .zero)
-        bezelStyle = .texturedRounded
-        isBordered = false
-        image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: "分享")
-        imagePosition = .imageOnly
-        target = self
-        action = #selector(showPicker)
-    }
-
-    @objc private func showPicker() {
-        let items = itemsProvider()
-        guard !items.isEmpty else { return }
-        NSSharingServicePicker(items: items).show(relativeTo: bounds, of: self, preferredEdge: .minY)
-    }
-}
-
-private struct SharingPickerToolbarButton: NSViewRepresentable {
+//
+// 按鈕本身用 SwiftUI 的 Button（跟旁邊的產生 Keynote／複製一樣），toolbar 才會給它同樣的圖示大小與樣式；
+// 以前整顆用 NSButton 包 NSViewRepresentable，圖示是 NSImage 預設的小尺寸，在 toolbar 裡又小又被擠扁。
+// NSSharingServicePicker 需要一個 NSView 決定選單從哪裡彈出，所以在按鈕背景墊一個看不見的 NSView 當錨點
+private struct SharingPickerToolbarButton: View {
     let itemsProvider: () -> [Any]
     let isEnabled: Bool
 
-    func makeNSView(context: Context) -> SharingPickerButtonView {
-        let view = SharingPickerButtonView()
-        view.itemsProvider = itemsProvider
-        view.isEnabled = isEnabled
+    @State private var anchor = SharingPickerAnchor()
+
+    var body: some View {
+        Button {
+            let items = itemsProvider()
+            guard !items.isEmpty, let view = anchor.view else { return }
+            NSSharingServicePicker(items: items).show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+        }
+        .disabled(!isEnabled)
+        .background(SharingPickerAnchorView(anchor: anchor))
+    }
+}
+
+private final class SharingPickerAnchor {
+    weak var view: NSView?
+}
+
+private struct SharingPickerAnchorView: NSViewRepresentable {
+    let anchor: SharingPickerAnchor
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        anchor.view = view
         return view
     }
 
-    func updateNSView(_ nsView: SharingPickerButtonView, context: Context) {
-        nsView.itemsProvider = itemsProvider
-        nsView.isEnabled = isEnabled
+    func updateNSView(_ nsView: NSView, context: Context) {
+        anchor.view = nsView
     }
 }
 

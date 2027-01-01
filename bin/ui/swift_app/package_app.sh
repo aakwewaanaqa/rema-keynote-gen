@@ -18,8 +18,25 @@ case "$BUILD_CONFIG" in
   *) echo "用法: ./package_app.sh [release|debug]"; exit 1 ;;
 esac
 
+# 優先用 Apple Development 憑證簽：Spotlight／捷徑執行 App Intent（查經文）時，linkd 會拒絕沒有 Team ID 的 App
+#（log：「Unable to get teamId ... Rejecting invalid client due to requiresValidatedBundle」，畫面上是
+# LinkDaemon.ProcessRegistry.Errors error 0），ad-hoc 簽章沒有 Team ID。可用 SIGN_IDENTITY 環境變數指定別的憑證
+IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Apple Development:[^"]*\)".*/\1/p' | head -1)}"
+
+# Spotlight「查經文」的 App Intents metadata 只在「有憑證、也有 Xcode」時才產生：
+# - 沒憑證只能 ad-hoc 簽，Spotlight 看得到「查經文」但一執行就失敗（見上面），不如不要出現
+# - 同工用 install.command／start.command 在自己電腦編譯時通常只有 Command Line Tools，
+#   沒有 appintentsmetadataprocessor、xcodebuild；不能因為這個讓整個 App 編譯失敗
+APPINTENTS_SWIFT_FLAGS=()
+WITH_APP_INTENTS=false
+if [ -n "$IDENTITY" ] && xcrun --find appintentsmetadataprocessor >/dev/null 2>&1; then
+  WITH_APP_INTENTS=true
+  # APPINTENTS_SWIFT_FLAGS：讓編譯器多輸出 App Intents metadata 要用的檔案（說明見 gen_appintents_metadata.sh）
+  source ./gen_appintents_metadata.sh
+fi
+
 echo "==> swift build -c $BUILD_CONFIG"
-swift build -c "$BUILD_CONFIG"
+swift build -c "$BUILD_CONFIG" ${APPINTENTS_SWIFT_FLAGS[@]+"${APPINTENTS_SWIFT_FLAGS[@]}"}
 
 BIN_PATH=".build/$BUILD_CONFIG/$APP_NAME"
 
@@ -34,8 +51,21 @@ cp Info.plist "$APP_BUNDLE/Contents/Info.plist"
 # 把執行檔裡記錯的 SDK 版本改回實際版本，不然 App 會被當成舊 App、沒有新的玻璃質感（說明見 fix_sdk_version.sh）
 ./fix_sdk_version.sh "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 
-echo "==> ad-hoc 簽章"
-codesign --force --deep --sign - "$APP_BUNDLE"
+# Spotlight（⌘Space）查經文的捷徑要靠這份 metadata 才看得到（SwiftPM 不會自動產生）
+if [ "$WITH_APP_INTENTS" = true ]; then
+  echo "==> App Intents metadata"
+  ./gen_appintents_metadata.sh "$BUILD_CONFIG" "$APP_BUNDLE" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
+else
+  echo "==> 略過 App Intents metadata（需要 Apple Development 憑證和 Xcode）：Spotlight 不會出現「查經文」，其他功能照常"
+fi
+
+if [ -n "$IDENTITY" ]; then
+  echo "==> 簽章：$IDENTITY"
+  codesign --force --deep --sign "$IDENTITY" "$APP_BUNDLE"
+else
+  echo "==> ad-hoc 簽章（找不到 Apple Development 憑證）"
+  codesign --force --deep --sign - "$APP_BUNDLE"
+fi
 
 # Debug 版跟 Release 版是同一個 bundle identifier，只註冊 Release 版，免得「打開方式」選到 Debug 版
 if [ "$BUILD_CONFIG" = release ]; then
